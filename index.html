@@ -214,7 +214,7 @@ footer b{color:#cdd6e4}
 <div class="wrap">
   <header class="hero">
     <div>
-      <div class="pills"><span class="pill">METATRADER 5 · XAUUSD · WINDOWS</span><span class="pill au">NEW · v2.0: daily profit lock</span></div>
+      <div class="pills"><span class="pill">METATRADER 5 · XAUUSD · WINDOWS</span><span class="pill au">NEW · v2.1: settings history</span></div>
       <h1>Gold scalping, on autopilot.</h1>
       <p class="lead">Your always-on gold co-pilot for MetaTrader 5. It reads every 1-minute candle, decides in seconds, and guards every basket with broker-side stops, a daily loss limit and a profit lock, live on your PC and phone.</p>
       <div class="offer glass" id="offer" data-ends="2026-12-31T23:59:59+04:00">
@@ -345,8 +345,10 @@ footer b{color:#cdd6e4}
     <details class="glass"><summary>Can I use it with $100?</summary><p>Yes. Pick the $100 setup in Settings (the minimum) and check its numbers in the preview before applying it. Try it on a $100 demo account first.</p></details>
     <details class="glass"><summary>Can I trade a live account?</summary><p>Not by default: the bot refuses live accounts. You can unlock it yourself at your own risk; the steps and warnings are in the <a href="guide.html#live">User guide, section 8</a>.</p></details>
     <details class="glass"><summary>Does closing the app close my trades?</summary><p>No. Open trades stay in MetaTrader 5 with their stops and targets at the broker. Restarting never closes trades.</p></details>
+    <details class="glass"><summary>Can I undo a settings change?</summary><p>Yes. Settings → <b>History of changes</b> lists every saved version with what changed, and <b>Go back to this</b> restores any of them, including how your settings were before your first change.</p></details>
+    <details class="glass"><summary>Will it upset my broker?</summary><p>It's built to stay within common broker limits: it never holds more than 200 open trades and orders, and it only moves broker stops when the change is meaningful, to keep server requests down. Some brokers still restrict very active accounts, so keep <i>Max trades per day</i> modest and prefer fewer, larger trades.</p></details>
     <details class="glass"><summary>How do I uninstall?</summary><p>Delete <code>GoldBot.exe</code> and the <code>%LOCALAPPDATA%\GoldBot</code> folder. Nothing else is installed.</p></details>
-    <details class="glass"><summary>File fingerprint (SHA-256)</summary><p class="hash"><code>57219FE5826DA7B93E3F2CD3EF28AA8BE58EB320DF60063A68D88AE651B88E47</code><br>Check it in PowerShell with <code>Get-FileHash GoldBot.exe</code>.</p></details>
+    <details class="glass"><summary>File fingerprint (SHA-256)</summary><p class="hash"><code>C4D9635E8901453EB5D41537B3F76F1BEAF5A0F5BCE918B500E7976F75390D80</code><br>Check it in PowerShell with <code>Get-FileHash GoldBot.exe</code>.</p></details>
   </section>
 </div>
 

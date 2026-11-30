@@ -108,7 +108,7 @@ footer b{color:#cdd6e4}
 </aside>
 
 <main>
-<div class="hero glass"><div class="eyebrow">Gold Bot · Documentation</div><h1>User Guide</h1><p class="lead">Everything you need to install Gold Bot, understand every setting, and run it safely. For version 2.0.</p></div>
+<div class="hero glass"><div class="eyebrow">Gold Bot · Documentation</div><h1>User Guide</h1><p class="lead">Everything you need to install Gold Bot, understand every setting, and run it safely. For version 2.1.</p></div>
 
 <div class="box warn"><b class="t">Read this first</b>Gold Bot is experimental. In our own 90-day tests on real gold ticks the strategy <b>lost money overall</b>. Use a <b>demo account</b>. Nothing here is financial advice.</div>
 
@@ -156,6 +156,9 @@ footer b{color:#cdd6e4}
 
 <h2 id="settings">5. Settings explained</h2>
 <p>Money amounts are in your account currency. "Gold move" means dollars of gold price (at 0.01 lots, a $1 gold move ≈ $1 profit or loss per trade; at 0.10 lots ≈ $10).</p>
+
+<h3>History of changes</h3>
+<div class="box tip"><b class="t">Try ideas without losing your old setup</b>The <b>History of changes</b> button at the top of Settings lists every saved version, newest first: when it was saved, by whom ("Your change", "Template applied…", a switch) and exactly what changed (old → new). <b>Go back to this</b> restores that whole version. The first row is how your settings were before your first change. Going back is saved as a new version, so it can be undone too. The last 50 versions are kept.</div>
 
 <h3>Account-size presets and risk warnings</h3>
 <div class="box tip"><b class="t">A ready-made starting point, not a lock</b>Presets give you a tested setup to try for your account size. After applying one you can still change <b>every</b> setting by hand and experiment with your own ideas.</div>
@@ -266,6 +269,8 @@ At 0.01 lots, a $10 move in gold is about <b>$10 per trade</b>. Gold often moves
   <li><b>Daily loss limit</b> (losses only) closes everything and stops for the day.</li>
   <li><b>Restarting never closes trades.</b> The bot finds them again; press Start to keep managing them.</li>
   <li><b>One copy only</b>, so two bots can't fight over the same trades.</li>
+  <li><b>Open-trade cap:</b> no new trades once the account holds 200 open trades and pending orders (manual ones included). Some brokers, such as XM, allow at most 300.</li>
+  <li><b>Gentle on the broker's server:</b> broker stops only move when the change is $0.30 of gold price or more. Brokers can restrict accounts that send too many requests; fewer, larger trades and a modest <i>Max trades per day</i> help too.</li>
   <li><b>Slipped fills fixed:</b> if the broker fills at a different price, the stop and target move to the real fill; a warning appears in Activity if that fails.</li>
 </ul>
 
@@ -309,6 +314,7 @@ At 0.01 lots, a $10 move in gold is about <b>$10 per trade</b>. Gold often moves
   <tr><td>"Algo Trading is OFF"</td><td>Click the <b>Algo Trading</b> button in MT5's toolbar so it turns green.</td></tr>
   <tr><td>"This is a LIVE account"</td><td>The bot is demo-only by default. Log in to a demo account in MT5 (or read section 8).</td></tr>
   <tr><td>"Your broker doesn't allow automated trading"</td><td>The account has trading disabled or no longer exists. Check MT5's <b>Journal</b> tab; open a new demo if needed.</td></tr>
+  <tr><td>Broker warns about "hyperactivity" or too many positions</td><td>Lower <b>Max trades per day</b>, use fewer trades per batch with a bigger lot (for example 1 × 0.10 instead of 5 × 0.02), fewer recovery batches, and turn <b>Pauses</b> on. The bot already stops at 200 open trades.</td></tr>
   <tr><td>Bot offline / page won't load</td><td>The black bot window was closed. Start <code>GoldBot.exe</code> again.</td></tr>
   <tr><td>"Already running"</td><td>Another copy is open. Use that one, or close it first.</td></tr>
   <tr><td>No trades for a long time</td><td>Normal when candles don't pass the filters, the spread is too wide, a pause is active, or the daily limit was reached. The robot banner says which.</td></tr>
@@ -319,7 +325,7 @@ At 0.01 lots, a $10 move in gold is about <b>$10 per trade</b>. Gold often moves
 
 <h2 id="reset">10. Update, reset, uninstall</h2>
 <ul>
-  <li><b>Update:</b> download the latest <code>GoldBot.exe</code> from the home page and replace the old file. Your settings and history are kept.</li>
+  <li><b>Update:</b> download the latest <code>GoldBot.exe</code> from the Gold Bot page in your Gumroad library (the link in your purchase email) and replace the old file. Your settings and history are kept.</li>
   <li><b>Reset settings:</b> close the bot and delete <code>%LOCALAPPDATA%\GoldBot\config.json</code>; it is recreated with defaults.</li>
   <li><b>Uninstall:</b> delete <code>GoldBot.exe</code> and the <code>%LOCALAPPDATA%\GoldBot</code> folder. Nothing else is installed. If you set up phone access, you can also run <code>tailscale serve reset</code>.</li>
 </ul>
