@@ -3,37 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gold Bot · MT5 Gold Scalper</title>
-<meta name="description" content="Gold Bot: an automated M1 gold scalper with a live dashboard for MetaTrader 5. Ready-made setups from $100, phone app, demo-only by default.">
+<title>Gold Bot: gold scalper for MetaTrader 5</title>
+<meta name="description" content="Gold Bot: an automated M1 gold scalper with a live dashboard for MetaTrader 5. Ready-made setups, phone dashboard, demo-only by default.">
 <link rel="icon" href="favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+/* ======================================================================
+   Tokens: the dashboard's palette, plus a motion vocabulary.
+   Every animation on the page picks from these three curves and durations.
+   ====================================================================== */
 :root{
-  --bg:#04060c; --ink:#eef2f8; --muted:#94a0b6; --line:rgba(255,255,255,.09);
-  --glass:rgba(14,19,32,.62); --glass2:rgba(255,255,255,.045);
+  --bg:#04060c; --ink:#eef2f8; --muted:#94a0b6; --soft:#b9c3d5; --line:rgba(255,255,255,.09);
   --cy:#22d3ee; --vi:#8b5cf6; --au:#f2c14e; --au2:#b8860b; --good:#34d399; --bad:#fb7185;
   --ui:"Inter","Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono",Consolas,monospace; --disp:"Orbitron","Segoe UI",sans-serif;
+  --snap:cubic-bezier(.34,1.56,.64,1);      /* overshoot: snappy + follow-through */
+  --out:cubic-bezier(.16,1,.3,1);           /* slow out: fast start, gentle stop */
+  --inout:cubic-bezier(.65,0,.35,1);        /* slow in and slow out */
+  --t-tap:90ms; --t-fast:160ms; --t:240ms;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;overflow-x:hidden}
+html{scroll-behavior:smooth;overflow-x:hidden;scroll-padding-top:84px}
 body{margin:0;color:var(--ink);font:16px/1.6 var(--ui);background:var(--bg);overflow-x:hidden}
 a{color:var(--cy);text-decoration:none}
 img{display:block}
+:focus-visible{outline:2px solid var(--cy);outline-offset:3px;border-radius:10px}
 
-/* ---------- living background ---------- */
+/* ---------- background: light pools + the dashboard's moving floor ---------- */
 .bg{position:fixed;inset:0;z-index:-3;pointer-events:none;
-  background:radial-gradient(900px 600px at 12% -5%,rgba(34,211,238,.16),transparent 60%),
-             radial-gradient(800px 600px at 95% 10%,rgba(139,92,246,.14),transparent 60%),
+  background:radial-gradient(900px 600px at 12% -5%,rgba(34,211,238,.15),transparent 60%),
+             radial-gradient(800px 600px at 95% 10%,rgba(139,92,246,.13),transparent 60%),
              radial-gradient(900px 700px at 60% 110%,rgba(242,193,78,.10),transparent 60%),var(--bg)}
 .floor{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden}
-.floor::before{content:"";position:absolute;left:-50%;right:-50%;bottom:-38%;height:80%;opacity:.45;
+.floor::before{content:"";position:absolute;left:-50%;right:-50%;bottom:-38%;height:80%;opacity:.4;
   background-image:linear-gradient(rgba(34,211,238,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.18) 1px,transparent 1px);
   background-size:70px 70px;transform:perspective(560px) rotateX(74deg);transform-origin:50% 100%;
   -webkit-mask-image:linear-gradient(to top,#000 5%,transparent 70%);mask-image:linear-gradient(to top,#000 5%,transparent 70%);animation:floor 6s linear infinite}
 @keyframes floor{to{background-position:0 70px}}
-#bits{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.07}
 
 .wrap{max-width:1180px;margin:0 auto;padding:0 22px}
 .glass{background:linear-gradient(160deg,rgba(20,27,44,.86),rgba(10,14,24,.86)) padding-box,
@@ -41,87 +48,154 @@ img{display:block}
   border:1px solid transparent;border-radius:20px;backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);
   box-shadow:0 20px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
 
+/* ---------- buttons: squash on press, stretch back with overshoot ---------- */
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:56px;font:700 16.5px var(--ui);
+  border-radius:16px;padding:14px 26px;white-space:nowrap;cursor:pointer;border:0;
+  transition:transform var(--t) var(--snap),box-shadow var(--t) var(--out),filter var(--t-fast)}
+.btn:hover{transform:translateY(-3px)}
+.btn:active{transform:translateY(1px) scale(1.05,.9);transition-duration:var(--t-tap);transition-timing-function:ease-out}
+.btn.dl{color:#1b1404;background:linear-gradient(135deg,#fbe39a,#d4a017);box-shadow:0 10px 34px rgba(212,160,23,.38),inset 0 2px 0 rgba(255,255,255,.45)}
+.btn.dl:hover{box-shadow:0 18px 50px rgba(212,160,23,.55),inset 0 2px 0 rgba(255,255,255,.5);filter:saturate(1.1)}
+/* the coin on the button winds up on hover (anticipation) and spins through on press */
+.btn .au{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font:800 11px var(--ui);color:#f8dc84;
+  background:radial-gradient(circle at 35% 30%,#4a3608,#1b1404);box-shadow:inset 0 0 0 1.5px rgba(248,220,132,.55);
+  transition:transform var(--t) var(--snap)}
+.btn:hover .au{transform:rotate(-24deg) translateX(-2px)}
+.btn:active .au{transform:rotateY(180deg) scale(.9);transition:transform var(--t-tap) ease-out}
+.btn.done .au{animation:spin .6s var(--out)}
+@keyframes spin{from{transform:rotateY(0)}to{transform:rotateY(720deg)}}
+
 /* ---------- nav ---------- */
-nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(4,6,12,.62);border-bottom:1px solid var(--line)}
-nav .in{max-width:1180px;margin:0 auto;padding:12px 22px;display:flex;align-items:center;gap:14px}
-.logo{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font:800 16px var(--ui);color:#3a2a00;background:linear-gradient(135deg,#f6d77a,var(--au2));box-shadow:0 6px 22px rgba(242,193,78,.35)}
+nav{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(4,6,12,.66);border-bottom:1px solid var(--line)}
+nav .in{max-width:1180px;margin:0 auto;padding:10px 22px;display:flex;align-items:center;gap:12px;min-height:68px}
+.home{display:flex;align-items:center;gap:12px;color:var(--ink);padding:4px 8px 4px 0;border-radius:12px}
+.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font:800 16px var(--ui);color:#3a2a00;
+  background:linear-gradient(135deg,#f6d77a,var(--au2));box-shadow:0 6px 22px rgba(242,193,78,.35),inset 0 2px 0 rgba(255,255,255,.4)}
 .brand b{display:block;font:800 18px var(--disp);letter-spacing:.05em}
-.brand small{display:block;font-size:11.5px;color:var(--muted);letter-spacing:.04em;margin-top:-2px}
+.brand small{display:block;font-size:12px;color:var(--muted);margin-top:-2px}
 nav .sp{flex:1}
-nav .links a{color:#b7c1d3;font-size:14px;margin-left:20px;transition:color .2s}
-nav .links a:hover{color:#fff}
-.navqr{display:flex;align-items:center;gap:10px;margin-left:22px;padding:6px 12px 6px 6px;border-radius:14px;font-size:12px;line-height:1.35;color:#b7c1d3}
-.navqr img{border-radius:9px;background:#fff;padding:4px;image-rendering:pixelated}
-.navqr b{display:block;color:var(--au);font-size:13px;letter-spacing:.04em}
+.links{display:flex;gap:2px}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;color:#c3ccdc;font-size:15px;font-weight:500;
+  transition:background var(--t-fast),color var(--t-fast)}
+.links a:hover{background:rgba(255,255,255,.07);color:#fff}
+.navqr{display:flex;align-items:center;gap:10px;padding:5px 12px 5px 5px;border-radius:14px;font-size:12px;line-height:1.35;color:#b7c1d3}
+.navqr img{border-radius:9px;background:#fff;padding:3px;image-rendering:pixelated}
+.navqr b{display:block;color:var(--au);font-size:13px}
+.navqr a{display:inline-block;padding:2px 0}
+/* the buy button follows you once the price box scrolls away (frequency of use) */
+.navbuy{min-height:46px;padding:8px 18px 8px 10px;font-size:15px;border-radius:14px;
+  opacity:0;transform:translateY(-10px) scale(.85);pointer-events:none;
+  transition:opacity var(--t-fast),transform var(--t) var(--snap),box-shadow var(--t)}
+.navbuy .au{width:26px;height:26px}
+.navbuy.on{opacity:1;transform:none;pointer-events:auto}
+.navbuy.on:hover{transform:translateY(-2px)}
+.navbuy.on:active{transform:scale(1.05,.9)}
 
 /* ---------- hero ---------- */
-.hero>*{min-width:0}.hero{display:grid;grid-template-columns:1.02fr 1fr;gap:40px;align-items:center;min-height:calc(100vh - 66px);padding:40px 0 30px}
-.pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
-.pill{font:600 11.5px var(--mono);letter-spacing:.08em;padding:6px 12px;border-radius:99px;border:1px solid rgba(34,211,238,.35);color:var(--cy);background:rgba(34,211,238,.06)}
-.pill.au{color:#1b1404;background:linear-gradient(135deg,#f6d77a,var(--au2));border-color:transparent}
-h1{font:800 clamp(36px,5.2vw,64px)/1.04 var(--disp);letter-spacing:.005em;margin:0 0 18px;
+.hero>*{min-width:0}
+.hero{display:grid;grid-template-columns:1.02fr 1fr;gap:40px;align-items:center;min-height:calc(100vh - 68px);padding:36px 0 40px}
+.kicker{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:20px;font-size:14px;color:var(--muted)}
+.new{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:#ffe9ad;padding:6px 13px 6px 9px;border-radius:99px;
+  background:rgba(242,193,78,.1);border:1px solid rgba(242,193,78,.4)}
+.new i{width:8px;height:8px;border-radius:50%;background:var(--au);box-shadow:0 0 0 0 rgba(242,193,78,.6);animation:ping 2.6s var(--out) infinite 2.4s}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(242,193,78,.6)}70%,100%{box-shadow:0 0 0 9px rgba(242,193,78,0)}}
+h1{font:800 clamp(38px,5.3vw,66px)/1.03 var(--disp);letter-spacing:.005em;margin:0 0 18px;
   background:linear-gradient(95deg,#ffffff 10%,#c9f4ff 45%,var(--au) 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.lead{font-size:18.5px;color:#b9c3d5;max-width:33em;margin:0 0 26px}
-.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.btn{display:inline-flex;align-items:center;gap:10px;font:700 16px var(--ui);border-radius:14px;padding:15px 24px;transition:transform .15s,box-shadow .25s,filter .2s;white-space:nowrap}
-.btn:hover{transform:translateY(-2px)}
-.btn.dl{color:#1b1404;background:linear-gradient(135deg,#f8dc84,#d4a017);box-shadow:0 10px 34px rgba(212,160,23,.38)}
-.btn.dl:hover{box-shadow:0 14px 44px rgba(212,160,23,.55)}
-.btn.gh{color:var(--ink);border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05)}
-.btn.gh:hover{background:rgba(255,255,255,.09)}
-.offer{margin-top:24px;padding:16px 18px;border-radius:18px;max-width:600px}
-.offer-main{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
-.offer-tag{font:700 11px var(--mono);letter-spacing:.12em;color:#1b1404;background:linear-gradient(135deg,#f8dc84,#d4a017);padding:4px 9px;border-radius:7px}
-.price-row{display:flex;align-items:baseline;gap:10px;margin-top:8px}
-.price-now{font:800 40px/1 var(--disp);color:#fff}
-.price-was{font:600 19px var(--mono);color:var(--muted);text-decoration-color:rgba(251,113,133,.9);text-decoration-thickness:2px}
-.price-save{font:700 12px var(--mono);color:#34d399;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.3);padding:3px 7px;border-radius:7px}
-.offer-timer{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
-.offer-ends{font:500 11.5px var(--mono);color:var(--muted);letter-spacing:.04em}
-.countdown{display:grid;grid-template-columns:repeat(4,52px);gap:6px}
-.countdown div{text-align:center;padding:6px 2px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(34,211,238,.25)}
-.countdown b{display:block;font:700 19px/1.1 var(--mono);color:#c9f4ff}
-.countdown small{font:500 9.5px var(--mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
-.offer .cta{margin:0;display:grid;grid-template-columns:minmax(0,1fr) 226px;gap:12px;align-items:stretch}
-.offer .cta .btn{justify-content:center;padding-left:14px;padding-right:14px;min-width:0}
-.offer-soon{font:600 13px var(--mono);color:#c9f4ff;margin:10px 0 0}
-.offer-fine{font:500 11px var(--mono);color:var(--muted);margin:12px 0 0;letter-spacing:.02em}
-.offer.ended .countdown,.offer.ended .price-was,.offer.ended .price-save{display:none}
-@media (max-width:640px){.offer .cta{grid-template-columns:1fr}.offer-main{align-items:flex-start}.offer-timer{align-items:flex-start}.price-now{font-size:36px}}
-.btn.tip{color:#ffd9e2;border:1px solid rgba(251,113,133,.45);background:rgba(251,113,133,.08)}
-.btn.tip:hover{background:rgba(251,113,133,.16);box-shadow:0 0 22px rgba(251,113,133,.25)}
-.tipline{margin-top:6px}.tipline a{color:#ffb3c4}
-.meta{font:12.5px var(--mono);color:var(--muted);margin-top:14px}
+.lead{font-size:18.5px;color:var(--soft);max-width:33em;margin:0 0 26px}
 
-/* floating dashboard: a real-looking panel at a gentle 3D angle, with two small cards in front */
-.stage{position:relative;height:520px;perspective:1800px;display:grid;place-items:center}
-.scene{position:relative;width:min(540px,100%);transform-style:preserve-3d;transform:rotateY(-14deg) rotateX(6deg);transition:transform .3s ease-out}
-.dash{padding:18px;border-radius:22px;animation:bob 8s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-8px)}}
+.offer{padding:20px 22px;border-radius:22px;max-width:600px}
+.offer-main{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.offer-tag{font:700 13px var(--ui);color:#1b1404;background:linear-gradient(135deg,#f8dc84,#d4a017);padding:4px 10px;border-radius:8px}
+.price-row{display:flex;align-items:baseline;gap:12px;margin-top:10px}
+.price-now{font:800 44px/1 var(--disp);color:#fff}
+.price-was{font:600 20px var(--ui);color:var(--muted);text-decoration-color:rgba(251,113,133,.9);text-decoration-thickness:2px}
+.price-save{font:700 13px var(--ui);color:var(--good);background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.3);padding:3px 8px;border-radius:8px}
+.offer-timer{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.offer-ends{font-size:13px;color:var(--muted)}
+.countdown{display:grid;grid-template-columns:repeat(4,54px);gap:6px}
+.countdown div{text-align:center;padding:6px 2px 4px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid rgba(34,211,238,.25)}
+.countdown b{display:block;font:700 20px/1.1 var(--mono);color:#c9f4ff;font-variant-numeric:tabular-nums}
+.countdown small{font-size:11px;color:var(--muted)}
+.offer .cta{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap}
+.offer .btn.dl{flex:1 1 300px}
+.textlink{display:inline-flex;align-items:center;min-height:48px;padding:0 6px;color:#c9f4ff;font-weight:600;
+  background:linear-gradient(currentColor,currentColor) 6px calc(100% - 12px)/0 1.5px no-repeat;transition:background-size var(--t) var(--out)}
+.textlink:hover{background-size:calc(100% - 12px) 1.5px}
+.offer-fine{font-size:13px;color:var(--muted);margin:14px 0 0}
+.offer-soon{font-size:14px;color:#c9f4ff;margin:10px 0 0}
+.offer.ended .countdown,.offer.ended .price-was,.offer.ended .price-save{display:none}
+
+/* ---------- hero stage: a solid 3D panel with depth, a shadow and two cards in front ---------- */
+.stage{position:relative;height:540px;perspective:1800px;display:grid;place-items:center}
+.swing,.scene,.rig{transform-style:preserve-3d}
+.swing{width:min(540px,100%)}
+.scene{position:relative;transform:rotateY(-14deg) rotateX(6deg)}
+.rig{position:relative;animation:bob 8s var(--inout) infinite}
+@keyframes bob{50%{translate:0 -9px}}
+.slab{position:absolute;inset:0;border-radius:22px;transform:translateZ(-26px);
+  background:linear-gradient(160deg,rgba(34,211,238,.20),rgba(139,92,246,.10) 50%,rgba(242,193,78,.18));
+  box-shadow:0 0 0 1px rgba(34,211,238,.18),0 40px 80px rgba(0,0,0,.6)}
+.slab::after{content:"";position:absolute;inset:0;border-radius:inherit;transform:translateZ(-14px);background:rgba(34,211,238,.06);border:1px solid rgba(34,211,238,.12)}
+.shadow{position:absolute;left:12%;right:12%;bottom:-56px;height:34px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.65),transparent);
+  filter:blur(6px);animation:shadow 8s var(--inout) infinite}
+@keyframes shadow{50%{scale:.88;opacity:.7}}
+.dash{position:relative;padding:18px;border-radius:22px}
 .dash .top{display:flex;align-items:center;gap:8px;margin-bottom:14px}
 .dash .top i{width:9px;height:9px;border-radius:50%;background:#2a3142}
 .dash .top span{margin-left:8px;font:700 12px var(--disp);letter-spacing:.1em;color:#9fb0c8}
-.dash .top em{margin-left:auto;font:600 11px var(--mono);font-style:normal;color:var(--good);border:1px solid rgba(52,211,153,.4);padding:2px 9px;border-radius:99px}
+.dash .top em{margin-left:auto;font:600 11.5px var(--ui);font-style:normal;color:var(--good);border:1px solid rgba(52,211,153,.4);padding:2px 10px;border-radius:99px}
+.dash .top em::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--good);margin-right:6px;vertical-align:1px;animation:live 1.6s var(--inout) infinite}
+@keyframes live{50%{opacity:.25}}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tile{border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
-.tile span{display:block;font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
-.tile b{font:700 18px var(--mono)}
+.tile span{display:block;font-size:11px;color:var(--muted)}
+.tile b{font:700 18px var(--mono);font-variant-numeric:tabular-nums}
 .pos{color:var(--good)}.neg{color:var(--bad)}
-.chart{margin-top:12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line);overflow:hidden}
-.chart svg{width:100%;height:100%;display:block}
-.float{position:absolute;padding:11px 14px;border-radius:16px;display:flex;gap:11px;align-items:center;transform:translateZ(70px)}
-.float.bot{left:-46px;top:-34px;animation:bob 7s ease-in-out infinite -2s}
-.float.win{right:-40px;bottom:-30px;animation:bob 6s ease-in-out infinite -4s}
+.chart{margin-top:12px;border-radius:12px;overflow:hidden}
+.float{position:absolute;transform:translateZ(80px)}
+.float-in{padding:11px 15px;border-radius:16px;display:flex;gap:11px;align-items:center}
+.float.bot{left:-46px;top:-36px}
+.float.win{right:-40px;bottom:-30px}
+.float.bot .float-in{animation:orbit 7s linear infinite}
+.float.win .float-in{animation:orbit 6s linear infinite reverse}
+/* idle drift on an elliptical path, so the cards move in arcs, not straight lines */
+@keyframes orbit{0%{translate:0 0}25%{translate:5px -6px}50%{translate:0 -10px}75%{translate:-5px -6px}100%{translate:0 0}}
 .botface{width:40px;height:40px;border-radius:12px;flex:none;background:#0b1020;border:1px solid rgba(34,211,238,.45);display:grid;place-items:center;box-shadow:0 0 16px rgba(34,211,238,.35)}
-.botface i{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good);margin:0 3px;display:inline-block}
-.float b{display:block;font:700 10.5px var(--disp);letter-spacing:.12em;color:var(--good)}
-.float small{font:12px var(--mono);color:#d6deea}
-.coin{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;font:800 15px var(--ui);color:#3a2a00;background:linear-gradient(135deg,#f8dc84,var(--au2))}
-.glow{position:absolute;left:50%;top:58%;width:560px;height:200px;margin-left:-280px;border-radius:50%;background:radial-gradient(closest-side,rgba(34,211,238,.22),transparent);filter:blur(14px);z-index:-1}
-.tag-illus{position:absolute;right:6px;bottom:0;font-size:11px;color:#5f6a80}
+.botface span{display:flex;gap:6px}
+.botface i{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good);animation:blink 4.6s infinite 2.6s}
+@keyframes blink{0%,92%,100%{scale:1 1}95%{scale:1.2 .1}}
+.float b{display:block;font:700 11px var(--disp);letter-spacing:.1em;color:var(--good)}
+.float small{font:12.5px var(--ui);color:#d6deea}
+.coin{position:relative;overflow:hidden;width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;font:800 15px var(--ui);color:#3a2a00;background:linear-gradient(135deg,#f8dc84,var(--au2))}
+.coin::after{content:"";position:absolute;inset:-40%;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.75) 50%,transparent 60%);translate:-100% 0;animation:shine 6s var(--inout) infinite 3s}
+@keyframes shine{0%,70%{translate:-100% 0}85%,100%{translate:100% 0}}
+.glow{position:absolute;left:50%;top:58%;width:560px;height:200px;margin-left:-280px;border-radius:50%;background:radial-gradient(closest-side,rgba(34,211,238,.2),transparent);filter:blur(14px);z-index:-1}
+.tag-illus{position:absolute;right:6px;bottom:0;font-size:12px;color:#647086}
+
+/* ---------- the one orchestrated moment: page load, in key poses ---------- */
+.intro{animation:pose .8s var(--out) both}
+.intro.p1{animation-delay:.05s}.intro.p2{animation-delay:.16s}.intro.p3{animation-delay:.27s}.intro.p4{animation-delay:.38s}
+@keyframes pose{from{opacity:0;translate:0 22px}}
+.swing{animation:swing 1.25s var(--out) .45s both}
+@keyframes swing{0%{opacity:0;transform:rotateY(-42deg) translate3d(90px,30px,-160px)}
+  60%{opacity:1;transform:rotateY(5deg) translate3d(-6px,-4px,0)}
+  100%{transform:none}}
+.float{animation:land .95s var(--out) both}
+.float.bot{animation-delay:1.15s}.float.win{animation-delay:1.35s}
+@keyframes land{0%{opacity:0;translate:-110px 90px;scale:.7}
+  50%{opacity:1;translate:-26px -30px;scale:1}
+  74%{translate:0 0;scale:1.12 .86}
+  86%{scale:.95 1.06}
+  100%{translate:0 0;scale:1}}
+.float.win{animation-name:landR}
+@keyframes landR{0%{opacity:0;translate:110px 90px;scale:.7}
+  50%{opacity:1;translate:26px -30px;scale:1}
+  74%{translate:0 0;scale:1.12 .86}
+  86%{scale:.95 1.06}
+  100%{translate:0 0;scale:1}}
 
 /* MT5-style candle chart with the lightning line */
-.chart.mt5{height:auto;padding:0;background:#05070b;border:1px solid rgba(255,255,255,.12);overflow:hidden}
+.chart.mt5{padding:0;background:#05070b;border:1px solid rgba(255,255,255,.12)}
 #mc{width:100%;height:auto;display:block}
 #mc .gl{stroke:rgba(255,255,255,.07);stroke-dasharray:2 4}
 #mc .ax{font:500 9.5px var(--mono);fill:#8b94a6}
@@ -138,93 +212,162 @@ h1{font:800 clamp(36px,5.2vw,64px)/1.04 var(--disp);letter-spacing:.005em;margin
 #mc .fan.hot{stroke:rgba(134,239,172,.36);stroke-width:1}
 #mtFan{filter:drop-shadow(0 0 2px rgba(74,222,128,.45))}
 #mc .spark{fill:#fff}
-/* ---------- stats strip ---------- */
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:10px 0 70px}
-.stat{padding:18px 20px}
-.stat b{display:block;font:800 26px var(--disp);background:linear-gradient(90deg,#fff,var(--au));-webkit-background-clip:text;background-clip:text;color:transparent}
-.stat span{font-size:14px;color:#aeb8ca}
 
 /* ---------- sections ---------- */
-section{padding:30px 0 70px}
-.eyebrow{font:600 12px var(--mono);letter-spacing:.14em;color:var(--cy);text-transform:uppercase}
-h2{font:800 clamp(24px,3vw,34px) var(--disp);margin:6px 0 10px;letter-spacing:.02em}
-.sub{color:var(--muted);max-width:40em;margin:0 0 30px}
+section{padding:60px 0 40px}
+h2{font:800 clamp(26px,3.2vw,38px)/1.15 var(--disp);margin:0 0 12px;letter-spacing:.015em}
+.sub{color:var(--muted);max-width:40em;margin:0 0 34px;font-size:17px}
 
-.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;position:relative}
-.flow::before{content:"";position:absolute;left:12%;right:12%;top:40px;height:2px;background:linear-gradient(90deg,var(--cy),var(--vi),var(--au));opacity:.6;box-shadow:0 0 14px rgba(34,211,238,.6)}
-.step{padding:22px;position:relative;text-align:center}
-.num{width:58px;height:58px;margin:-4px auto 14px;border-radius:16px;display:grid;place-items:center;font:800 22px var(--disp);color:#1b1404;background:linear-gradient(135deg,#f8dc84,var(--au2));box-shadow:0 0 0 6px rgba(4,6,12,.9),0 10px 30px rgba(212,160,23,.35);position:relative}
-.step h3{margin:0 0 6px;font-size:18px}
-.step p{margin:0;color:#aeb8ca;font-size:14.5px}
+/* what it does: three groups instead of eight lookalike cards (Miller's law) */
+.bento{display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:auto auto;gap:18px}
+.group{position:relative;padding:26px 26px 18px;border-radius:24px;transform-style:preserve-3d;
+  transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s var(--snap)}
+.group.tilting{transition:transform 80ms linear}
+.group::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity var(--t);
+  background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.09),transparent 60%)}
+.group:hover::before{opacity:1}
+.group.safe{grid-row:span 2;background:linear-gradient(160deg,rgba(18,34,40,.9),rgba(10,14,24,.9)) padding-box,
+  linear-gradient(140deg,rgba(52,211,153,.55),rgba(255,255,255,.05) 45%,rgba(34,211,238,.35)) border-box}
+.group h3{display:flex;align-items:center;gap:12px;margin:0 0 6px;font:800 19px var(--disp);letter-spacing:.03em}
+.group h3 .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.32)}
+.group.safe h3 .ic{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.4)}
+.group.safe h3 .ic svg{stroke:var(--good)}
+.ic svg{width:21px;height:21px;stroke:var(--cy);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.group>p{margin:0 0 14px;color:var(--muted);font-size:15px}
+.group ul{list-style:none;margin:0;padding:0}
+.group li{padding:14px 0;border-top:1px solid var(--line)}
+.group li b{display:block;font-size:16px;color:#fff;margin-bottom:2px}
+.group li span{color:#aab4c6;font-size:15px}
+.group.safe li{padding:18px 0}
+.shield{position:absolute;right:22px;top:20px;width:86px;height:86px;opacity:.9;transform:translateZ(40px)}
+.shield path{fill:none;stroke:var(--good);stroke-width:1.4}
+.shield .fill{fill:rgba(52,211,153,.1);stroke:none}
 
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.card{padding:22px;transition:transform .25s,box-shadow .25s}
-.card:hover{transform:translateY(-6px);box-shadow:0 26px 70px rgba(0,0,0,.55),0 0 0 1px rgba(34,211,238,.25)}
-.ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:14px;background:rgba(34,211,238,.10);border:1px solid rgba(34,211,238,.3)}
-.ic svg{width:22px;height:22px;stroke:var(--cy);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.card h3{margin:0 0 6px;font-size:16.5px}
-.card p{margin:0;color:#aab4c6;font-size:14.5px}
-
-.install{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.ins{padding:20px}
-.ins .n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;font:700 15px var(--mono);color:#1b1404;background:linear-gradient(135deg,#f8dc84,var(--au2));margin-bottom:10px}
-.ins p b{color:#fff;font-weight:600}
-.ins h3{margin:0 0 4px;font-size:16px}
-.ins p{margin:0;color:#aab4c6;font-size:14px}
+/* get started: a real sequence, so it's numbered */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;position:relative;counter-reset:s}
+.steps::before{content:"";position:absolute;left:8%;right:8%;top:47px;height:2px;background:linear-gradient(90deg,var(--cy),var(--vi),var(--au));opacity:.55;box-shadow:0 0 14px rgba(34,211,238,.5)}
+.step{position:relative;padding:22px}
+.num{width:52px;height:52px;margin-bottom:14px;border-radius:15px;display:grid;place-items:center;font:800 21px var(--disp);color:#1b1404;
+  background:linear-gradient(135deg,#f8dc84,var(--au2));box-shadow:0 0 0 6px rgba(4,6,12,.92),0 10px 30px rgba(212,160,23,.35),inset 0 2px 0 rgba(255,255,255,.45)}
+.step h3{margin:0 0 6px;font-size:17px}
+.step p{margin:0;color:#aab4c6;font-size:15px}
+.step p b{color:#fff;font-weight:600}
 code{font-family:var(--mono);font-size:.88em;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:#e8edf6}
 
-.risk{padding:26px;border-radius:20px;background:rgba(251,113,133,.07);border:1px solid rgba(251,113,133,.4)}
-.risk h2{color:#ffd1d8;font-size:22px}
+.risk{padding:28px;border-radius:22px;background:rgba(251,113,133,.07);border:1px solid rgba(251,113,133,.4)}
+.risk h2{color:#ffd1d8;font-size:24px}
 .risk ul{margin:8px 0 0;padding-left:20px;color:#ecc9cf}
+.risk li{margin:6px 0}
 
-details{padding:16px 18px;margin-bottom:10px;border-radius:14px}
-summary{cursor:pointer;font-weight:600}
-details p{color:#aab4c6;margin:10px 0 0;font-size:14.5px}
+/* FAQ: the familiar accordion (Jakob's law), whole row clickable (bigger hit area) */
+.faq{max-width:860px}
+details{margin-bottom:10px;border-radius:16px;overflow:hidden}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:60px;padding:14px 20px;font-weight:600;font-size:16.5px;
+  transition:background var(--t-fast)}
+summary::-webkit-details-marker{display:none}
+summary:hover{background:rgba(255,255,255,.035)}
+summary .chev{margin-left:auto;flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.28);
+  transition:transform var(--t) var(--snap)}
+summary .chev svg{width:14px;height:14px;stroke:var(--cy);fill:none;stroke-width:2.2;stroke-linecap:round}
+details[open] summary .chev{transform:rotate(180deg)}
+.ans{padding:0 20px 18px}
+.ans p{color:#aab4c6;margin:0 0 10px;font-size:15.5px}
 .hash{word-break:break-all}
+.verify{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.verify input{flex:1 1 320px;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.35);color:var(--ink);font:14px var(--mono)}
+.verify input:focus{outline:none;border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.2)}
+.chip{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid rgba(34,211,238,.4);background:rgba(34,211,238,.08);color:#c9f4ff;font:600 14.5px var(--ui);cursor:pointer;
+  transition:transform var(--t) var(--snap),background var(--t-fast)}
+.chip:hover{background:rgba(34,211,238,.16)}
+.chip:active{transform:scale(1.06,.9);transition-duration:var(--t-tap)}
+.result{min-height:24px;margin:10px 0 0;font-weight:600;font-size:15px}
+.result.ok{color:var(--good)}.result.no{color:var(--bad)}
+.result.pop{animation:pop .4s var(--snap)}
+@keyframes pop{0%{scale:.85;opacity:0}100%{scale:1;opacity:1}}
 
-footer{border-top:1px solid var(--line);margin-top:30px;padding:30px 0 50px;color:#6f7a90;font-size:13px}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:30px 0 50px;color:#6f7a90;font-size:13.5px}
 footer .in{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 footer img{width:42px;height:42px;border-radius:12px}
 footer b{color:#cdd6e4}
+footer .in>div{flex:1 1 300px}
 
-/* reveal on scroll */
-.rv{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
-.rv.in{opacity:1;transform:none}
+/* mobile buy bar (frequency of use + Fitts: big, at the thumb) */
+.bar{position:fixed;left:10px;right:10px;bottom:10px;z-index:40;display:none;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:20px;
+  translate:0 130%;transition:translate .45s var(--snap)}
+.bar.on{translate:0 0}
+.bar .p b{display:block;font:800 20px/1 var(--disp)}
+.bar .p small{font-size:12px;color:var(--muted)}
+.bar .btn{flex:1;min-height:52px;padding:10px 16px}
 
-@media (max-width:1000px){.hero{grid-template-columns:1fr;min-height:0}.stage{height:460px}.stats,.cards,.install{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:640px){nav .links,.navqr{display:none}.stats,.cards,.install,.flow{grid-template-columns:1fr}.flow::before{display:none}.stage{height:auto;padding:46px 0 46px}.scene{transform:none!important}.glow{width:100%;left:0;margin-left:0}.float.bot{left:0;top:-38px}.float.win{right:0;bottom:-34px}.tile b{font-size:15px}.tile{padding:8px 9px}.btn{width:100%;justify-content:center}}
-@media (prefers-reduced-motion:reduce){.floor::before,.dash,.float{animation:none}#mc .spark{display:none}#bits{display:none}.rv{opacity:1;transform:none;transition:none}}
+/* coin burst on purchase click (exaggerated feedback) */
+.burst{position:fixed;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none;z-index:99;
+  background:radial-gradient(circle at 35% 30%,#fff3c4,#f2c14e 55%,#b8860b);box-shadow:0 0 10px rgba(242,193,78,.7)}
+
+.totop{position:fixed;right:20px;bottom:20px;z-index:60;width:52px;height:52px;border-radius:15px;border:1px solid rgba(242,193,78,.45);
+  background:rgba(12,16,26,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#f2c14e;
+  display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 26px rgba(0,0,0,.45),0 0 18px rgba(242,193,78,.18);
+  opacity:0;transform:translateY(14px) scale(.8);pointer-events:none;transition:opacity var(--t-fast),transform var(--t) var(--snap),background var(--t-fast),bottom var(--t) var(--out)}
+.totop svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.totop.show{opacity:1;transform:none;pointer-events:auto}
+.totop:hover{background:rgba(242,193,78,.16)}
+.totop:active{transform:scale(1.08,.88)}
+@supports not selector(::-webkit-scrollbar){html{scrollbar-color:#22d3ee rgba(255,255,255,.04)}}
+::-webkit-scrollbar{width:14px;height:14px}
+::-webkit-scrollbar-track{background:linear-gradient(90deg,rgba(255,255,255,.02),rgba(34,211,238,.05),rgba(255,255,255,.02));border-left:1px solid rgba(34,211,238,.10)}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#22d3ee 0%,#5eead4 45%,#f2c14e 100%);border-radius:10px;border:3px solid transparent;background-clip:padding-box;min-height:56px;box-shadow:inset 0 0 6px rgba(255,255,255,.35)}
+::-webkit-scrollbar-thumb:hover{border-width:2px;filter:brightness(1.15)}
+
+@media (max-width:1180px){.navqr{display:none}}
+@media (max-width:1000px){.hero{grid-template-columns:1fr;min-height:0}.stage{height:480px}
+  .bento{grid-template-columns:1fr}.group.safe{grid-row:auto}.steps{grid-template-columns:repeat(2,1fr)}.steps::before{display:none}}
+@media (max-width:760px){.links a.opt{display:none}.navbuy{display:none}.bar{display:flex}body.bar-on .totop{bottom:96px}}
+@media (max-width:640px){
+  .links{display:none}
+  .hero{padding-top:26px}
+  .offer{padding:18px}.offer-main{align-items:flex-start}.offer-timer{align-items:flex-start}.price-now{font-size:38px}
+  .offer .cta{flex-direction:column;align-items:stretch}.offer .btn.dl{flex:none;width:100%}.textlink{justify-content:center}
+  .steps{grid-template-columns:1fr}
+  .stage{height:auto;padding:50px 0 60px}.scene{transform:none!important}.glow{width:100%;left:0;margin-left:0}
+  .float.bot{left:0;top:-40px}.float.win{right:0;bottom:-34px}.tile b{font-size:15px}.tile{padding:8px 9px}
+  .shield{width:64px;height:64px}
+  .totop{right:14px;width:48px;height:48px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition-duration:1ms!important}
+  #mc .spark{display:none}
+}
 @media (prefers-reduced-transparency:reduce){.glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:linear-gradient(#0e1424,#0e1424) padding-box,linear-gradient(140deg,rgba(34,211,238,.45),rgba(242,193,78,.4)) border-box}}
 </style>
 </head>
 <body>
-<div class="bg"></div><div class="floor"></div><canvas id="bits"></canvas>
+<div class="bg"></div><div class="floor"></div>
 
 <nav><div class="in">
-  <div class="logo">Au</div>
-  <div class="brand"><b>Gold Bot</b><small>by sparkgrid-dev</small></div>
+  <a class="home" href="#top" aria-label="Gold Bot, back to top"><span class="logo">Au</span><span class="brand"><b>Gold Bot</b><small>by sparkgrid-dev</small></span></a>
   <span class="sp"></span>
-  <div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#install">Install</a><a href="guide.html">Guide</a><a href="#faq">FAQ</a></div>
+  <div class="links"><a href="#how">How it works</a><a href="#faq" class="opt">FAQ</a><a href="guide.html">Guide</a></div>
   <div class="navqr glass" title="Scan with your phone camera">
-    <img src="qr-website.png" alt="QR code that opens this page" width="70" height="70">
+    <img src="qr-website.png" alt="QR code that opens this page" width="56" height="56">
     <div><b>Scan me</b>Open on your phone<br><a href="goldbot-qr-website.png" download>Save QR card</a></div>
   </div>
+  <a class="btn dl navbuy js-buy" id="navBuy" href="https://sparkgriddev.gumroad.com/l/goldbot" target="_blank" rel="noopener" tabindex="-1"><span class="au">Au</span><span class="js-price">Get it for $9.99</span></a>
 </div></nav>
 
-<div class="wrap">
+<div class="wrap" id="top">
   <header class="hero">
     <div>
-      <div class="pills"><span class="pill">METATRADER 5 · XAUUSD · WINDOWS</span><span class="pill au">NEW · v2.2: runs quietly in the tray</span></div>
-      <h1>Gold scalping, on autopilot.</h1>
-      <p class="lead">Your always-on gold co-pilot for MetaTrader 5. It reads every 1-minute candle, decides in seconds, and guards every basket with broker-side stops, a daily loss limit and a profit lock, live on your PC and phone.</p>
-      <div class="offer glass" id="offer" data-ends="2026-12-31T23:59:59+04:00">
+      <div class="kicker intro p1"><span class="new"><i></i>New in v2.2: runs quietly in the tray</span><span>For MetaTrader 5 on Windows</span></div>
+      <h1 class="intro p2">Gold scalping, on autopilot.</h1>
+      <p class="lead intro p3">Your always-on gold co-pilot for MetaTrader 5. It reads every 1-minute candle, decides in seconds, and guards every basket with broker-side stops, a daily loss limit and a profit lock, live on your PC and phone.</p>
+      <div class="offer glass intro p4" id="offer" data-ends="2026-12-31T23:59:59+04:00">
         <div class="offer-main">
           <div class="offer-price">
-            <span class="offer-tag" id="offerTag">LAUNCH PRICE</span>
-            <div class="price-row"><span class="price-now" id="priceNow">$9.99</span><s class="price-was" id="priceWas">$29.99</s><span class="price-save" id="priceSave">-67%</span></div>
+            <span class="offer-tag" id="offerTag">Launch price</span>
+            <div class="price-row"><span class="price-now" id="priceNow">$9.99</span><s class="price-was" id="priceWas">$29.99</s><span class="price-save" id="priceSave">Save 67%</span></div>
           </div>
           <div class="offer-timer">
-            <span class="offer-ends" id="offerEnds">ends 31 Dec · 23:59 UAE</span>
+            <span class="offer-ends" id="offerEnds">Ends 31 Dec, 23:59 UAE time</span>
             <div class="countdown" id="countdown" aria-live="off">
               <div><b id="cdD">00</b><small>days</small></div>
               <div><b id="cdH">00</b><small>hrs</small></div>
@@ -234,99 +377,105 @@ footer b{color:#cdd6e4}
           </div>
         </div>
         <div class="cta">
-          <a class="btn dl" id="buyBtn" href="https://sparkgriddev.gumroad.com/l/goldbot" target="_blank" rel="noopener">⚡ Unlock Gold Bot · $9.99</a>
-          <a class="btn gh" href="#how">See how it works →</a>
+          <a class="btn dl js-buy" id="buyBtn" href="https://sparkgriddev.gumroad.com/l/goldbot" target="_blank" rel="noopener"><span class="au">Au</span><span id="buyLabel">Get Gold Bot for $9.99</span></a>
+          <a class="textlink" href="#how">See how it works</a>
         </div>
         <p class="offer-soon" id="offerSoon" hidden>Checkout opens soon. Please check back shortly.</p>
-        <p class="offer-fine" id="offerNote">One-time payment · updates included · then $29.99 · demo-only by default · not financial advice</p>
+        <p class="offer-fine" id="offerNote">One-time payment with free updates, then $29.99. Trades demo accounts by default. Not financial advice.</p>
       </div>
     </div>
 
     <div class="stage" id="stage" aria-hidden="true">
       <div class="glow"></div>
-      <div class="scene" id="scene">
-        <div class="dash glass">
-          <div class="top"><i></i><i></i><i></i><span>GOLD BOT DASHBOARD</span><em>● Trading</em></div>
-          <div class="tiles">
-            <div class="tile"><span>Account</span><b>$10,000</b></div>
-            <div class="tile"><span>Gold</span><b>3588.66</b></div>
-            <div class="tile"><span>Trend</span><b class="pos">▲ Up</b></div>
-            <div class="tile"><span>Losses</span><b class="neg">−$142.60</b></div>
-            <div class="tile"><span>Profit</span><b class="pos">+$486.40</b></div>
-            <div class="tile"><span>Open</span><b>5</b></div>
+      <div class="swing">
+        <div class="scene" id="scene">
+          <div class="rig">
+            <div class="slab"></div>
+            <div class="dash glass">
+              <div class="top"><i></i><i></i><i></i><span>GOLD BOT DASHBOARD</span><em>Trading</em></div>
+              <div class="tiles">
+                <div class="tile"><span>Account</span><b>$10,000</b></div>
+                <div class="tile"><span>Gold</span><b>3588.66</b></div>
+                <div class="tile"><span>Trend</span><b class="pos">▲ Up</b></div>
+                <div class="tile"><span>Losses</span><b class="neg">−$142.60</b></div>
+                <div class="tile"><span>Profit</span><b class="pos">+$486.40</b></div>
+                <div class="tile"><span>Open</span><b>5</b></div>
+              </div>
+              <div class="chart mt5">
+                <svg id="mc" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet">
+                  <defs>
+                    <filter id="zap" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                    <filter id="greenglow" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+                  </defs>
+                  <g id="mtGrid"></g>
+                  <g id="mtAxis"></g>
+                  <clipPath id="plotclip"><rect x="8" y="4" width="532" height="208"/></clipPath>
+                  <g id="mtFan" clip-path="url(#plotclip)"></g>
+                  <g id="mcPaths"></g>
+                  <path id="trendpath" class="mainglow" d=""/><path id="mainline" class="main" d=""/>
+                  <g id="mtBid"></g>
+                  <circle class="spark" r="4" filter="url(#zap)"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#trendpath"/></animateMotion></circle>
+                </svg>
+              </div>
+            </div>
+            <div class="shadow"></div>
           </div>
-          <div class="chart mt5">
-            <svg id="mc" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet">
-              <defs>
-                <filter id="zap" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-                <filter id="greenglow" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
-              </defs>
-              <g id="mtGrid"></g>
-              <g id="mtAxis"></g>
-                <clipPath id="plotclip"><rect x="8" y="4" width="532" height="208"/></clipPath>
-              <g id="mtFan" clip-path="url(#plotclip)"></g>
-              <g id="mcPaths"></g>
-              <path id="trendpath" class="mainglow" d=""/><path id="mainline" class="main" d=""/>
-              <g id="mtBid"></g>
-              <circle class="spark" r="4" filter="url(#zap)"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#trendpath"/></animateMotion></circle>
-            </svg>
-          </div>
+          <div class="float bot"><div class="float-in glass"><div class="botface"><span><i></i><i></i></span></div><div><b>IN A BUY TRADE</b><small>+$38.40, target 3591.10</small></div></div></div>
+          <div class="float win"><div class="float-in glass"><div class="coin">Au</div><div><b style="color:var(--au)">TARGET HIT</b><small>Buy batch closed, +$62.50</small></div></div></div>
         </div>
-        <div class="float bot glass"><div class="botface"><i></i><i></i></div><div><b>IN A BUY TRADE</b><small>+$38.40 · target 3591.10</small></div></div>
-        <div class="float win glass"><div class="coin">Au</div><div><b style="color:var(--au)">TARGET HIT</b><small>BUY batch closed · +$62.50</small></div></div>
       </div>
       <div class="tag-illus">Illustration, not real results</div>
     </div>
   </header>
 
-  <div class="stats">
-    <div class="stat glass rv"><b>30s</b><span>decision on every 1-minute candle</span></div>
-    <div class="stat glass rv"><b>$100+</b><span>ready-made setups for any account size</span></div>
-    <div class="stat glass rv"><b>Broker</b><span>side stops: protected even if your PC is off</span></div>
-    <div class="stat glass rv"><b>Phone</b><span>app for iPhone &amp; Android, PIN-protected</span></div>
-  </div>
+  <section id="features">
+    <h2>What it does for you</h2>
+    <p class="sub">It runs entirely on your own computer and nothing is sent to us.</p>
+    <div class="bento">
+      <article class="group glass safe">
+        <svg class="shield" viewBox="0 0 64 64" aria-hidden="true"><path class="fill" d="M32 6l20 7v15c0 13-9 21-20 25-11-4-20-12-20-25V13z"/><path d="M32 6l20 7v15c0 13-9 21-20 25-11-4-20-12-20-25V13z"/><path d="M23 32l7 7 12-14"/></svg>
+        <h3><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>Protects you</h3>
+        <p>Safety comes first, before any trade.</p>
+        <ul>
+          <li><b>Broker-side stops</b><span>Stops and targets live at your broker, so trades stay protected even if your PC is off.</span></li>
+          <li><b>Daily loss limit and profit lock</b><span>Counts losses only. When the limit is reached it closes everything and waits until tomorrow. The profit lock keeps a good day good.</span></li>
+          <li><b>Demo first</b><span>It trades demo accounts by default, warns when settings risk too much, and only one copy can run.</span></li>
+          <li><b>Broker-friendly</b><span>It stays within common broker limits on open trades and keeps server requests low.</span></li>
+        </ul>
+      </article>
+      <article class="group glass">
+        <h3><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>Trades for you</h3>
+        <p>Decides on every 1-minute candle.</p>
+        <ul>
+          <li><b>Candle entries</b><span>Candle colour, M1 and M5 trends and a wick filter, checked at a set second of each candle.</span></li>
+          <li><b>Basket trading</b><span>Batches of trades with their own broker targets, plus optional recovery and counter batches.</span></li>
+        </ul>
+      </article>
+      <article class="group glass">
+        <h3><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>Keeps you in the loop</h3>
+        <p>Every decision, live.</p>
+        <ul>
+          <li><b>Dashboard on PC and phone</b><span>Results, trades, history and every setting in one page, on your phone with a PIN.</span></li>
+          <li><b>Setups for your account size</b><span>Ready-made starting setups with a live preview, every value editable, and a history of changes you can go back to.</span></li>
+        </ul>
+      </article>
+    </div>
+  </section>
 
   <section id="how">
-    <div class="eyebrow">How it works</div>
-    <h2>Up and running in three steps</h2>
-    <p class="sub">No coding and no Python. Just MetaTrader 5 and one app.</p>
-    <div class="flow">
-      <div class="step glass rv"><div class="num">1</div><h3>Install</h3><p>Open MT5 on a demo account, turn on Algo Trading, and run <code>GoldBot.exe</code>.</p></div>
-      <div class="step glass rv"><div class="num">2</div><h3>Pick a setup</h3><p>Choose your account size ($100, $200, $300 …). The settings are scaled for you, and every value stays editable.</p></div>
-      <div class="step glass rv"><div class="num">3</div><h3>Watch it trade</h3><p>Press Start. Follow every decision live on the dashboard or on your phone.</p></div>
-    </div>
-  </section>
-
-  <section id="features">
-    <div class="eyebrow">Features</div>
-    <h2>Everything in one dashboard</h2>
-    <p class="sub">Runs entirely on your own computer. Nothing is sent to us.</p>
-    <div class="cards">
-      <div class="card glass rv"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></div><h3>M1 candle entries</h3><p>Decides at a set second of each candle using candle colour, M1/M5 trends and a wick filter.</p></div>
-      <div class="card glass rv"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><h3>Basket trading</h3><p>Batches of trades with their own broker targets, plus optional recovery and counter batches.</p></div>
-      <div class="card glass rv"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></div><h3>Broker-side protection</h3><p>Stops and targets live at your broker, so trades stay protected if the app closes.</p></div>
-      <div class="card glass rv"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></div><h3>Daily loss limit</h3><p>Counts losses only. When reached, it closes everything and stops until tomorrow.</p></div>
-      <div class="card glass rv"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div><h3>Live dashboard</h3><p>Results, open and closed trades with times, an activity log, history and every setting in one page.</p></div>
-      <div class="card glass rv"><div class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg></div><h3>Phone app</h3><p>Open your dashboard on iPhone or Android through your own private Tailscale network, PIN-protected.</p></div>
-      <div class="card glass rv"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div><h3>Fits any account</h3><p>Ready-made setups from $100 with a live preview. Use one as a start, then tweak anything.</p></div>
-      <div class="card glass rv"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></div><h3>Demo-first safety</h3><p>Trades demo accounts by default, warns when settings risk too much, and only one copy can run.</p></div>
-    </div>
-  </section>
-
-  <section id="install">
-    <div class="eyebrow">Install</div>
-    <h2>Four steps, about five minutes</h2>
-    <p class="sub">You need MetaTrader 5 from your broker. Start with a demo account. Full details in the <a href="guide.html">User guide</a>.</p>
-    <div class="install">
-      <div class="ins glass rv"><span class="n">1</span><h3>MetaTrader 5</h3><p>Install MT5 from your broker, log in to a <b>demo</b> account and add gold to Market Watch.</p></div>
-      <div class="ins glass rv"><span class="n">2</span><h3>Algo Trading on</h3><p>Click <b>Algo Trading</b> in MT5's toolbar so it turns green. Keep MT5 open.</p></div>
-      <div class="ins glass rv"><span class="n">3</span><h3>Run GoldBot.exe</h3><p>Double-click it. At "Windows protected your PC", choose <b>More info → Run anyway</b>. It runs quietly by the clock (gold <b>Au</b> icon) and opens the dashboard.</p></div>
-      <div class="ins glass rv"><span class="n">4</span><h3>Pick &amp; press Start</h3><p>The dashboard opens at <code>127.0.0.1:8790</code>. Choose a setup and press <b>Start trading</b>.</p></div>
-    </div>
+    <span id="install"></span>
+    <h2>Up and running in about five minutes</h2>
+    <p class="sub">No coding and no Python. Just MetaTrader 5 and one app. Every detail is in the <a href="guide.html">user guide</a>.</p>
+    <ol class="steps" style="list-style:none;margin:0;padding:0">
+      <li class="step glass"><div class="num">1</div><h3>Open MetaTrader 5</h3><p>Log in to a <b>demo</b> account from your broker and add gold to Market Watch.</p></li>
+      <li class="step glass"><div class="num">2</div><h3>Turn on Algo Trading</h3><p>Click <b>Algo Trading</b> in MT5's toolbar so it turns green. Keep MT5 open.</p></li>
+      <li class="step glass"><div class="num">3</div><h3>Run GoldBot.exe</h3><p>At "Windows protected your PC", choose <b>More info</b>, then <b>Run anyway</b>. It sits by the clock as a gold <b>Au</b> icon and opens the dashboard.</p></li>
+      <li class="step glass"><div class="num">4</div><h3>Pick a setup and start</h3><p>Choose a setup for your account size, check the preview, and press <b>Start trading</b>.</p></li>
+    </ol>
   </section>
 
   <section id="risk">
-    <div class="risk rv">
+    <div class="risk">
       <h2>Please read: risk warning</h2>
       <ul>
         <li><b>This is experimental software.</b> In our own 90-day tests on real gold ticks, the strategy <b>lost money overall</b>. Short winning streaks are common and misleading.</li>
@@ -337,54 +486,83 @@ footer b{color:#cdd6e4}
     </div>
   </section>
 
-  <section id="faq">
-    <div class="eyebrow">FAQ</div>
+  <section id="faq" class="faq">
     <h2>Questions</h2>
-    <details class="glass"><summary>How much does it cost?</summary><p>A one-time payment: <b>$9.99</b> during the launch sale (until 31 December 2026, 23:59 UAE time), then $29.99. There's no subscription, and future updates are included. Gold Bot trades demo accounts only by default, and in our own tests the strategy lost money overall, so try it on a demo account first.</p></details>
-    <details class="glass"><summary>Windows says "Windows protected your PC". Is it safe?</summary><p>The app isn't code-signed, so SmartScreen warns about any new download. Check the fingerprint below matches, then choose More info → Run anyway.</p></details>
-    <details class="glass"><summary>Can I use it with $100?</summary><p>Yes. Pick the $100 setup in Settings (the minimum) and check its numbers in the preview before applying it. Try it on a $100 demo account first.</p></details>
-    <details class="glass"><summary>Can I trade a live account?</summary><p>Not by default: the bot refuses live accounts. You can unlock it yourself at your own risk; the steps and warnings are in the <a href="guide.html#live">User guide, section 8</a>.</p></details>
-    <details class="glass"><summary>Where is the app after I start it?</summary><p>There's no window to keep open: Gold Bot runs quietly in the background with a gold <b>Au</b> icon by the clock (under the <b>^</b> arrow if Windows hides it). Double-click the icon to open the dashboard; right-click → <b>Quit Gold Bot</b> to shut it down.</p></details>
-    <details class="glass"><summary>Does closing the app close my trades?</summary><p>No. Open trades stay in MetaTrader 5 with their stops and targets at the broker. Restarting never closes trades.</p></details>
-    <details class="glass"><summary>Can I undo a settings change?</summary><p>Yes. Settings → <b>History of changes</b> lists every saved version with what changed, and <b>Go back to this</b> restores any of them, including how your settings were before your first change.</p></details>
-    <details class="glass"><summary>Will it upset my broker?</summary><p>It's built to stay within common broker limits: it never holds more than 200 open trades and orders, and it only moves broker stops when the change is meaningful, to keep server requests down. Some brokers still restrict very active accounts, so keep <i>Max trades per day</i> modest and prefer fewer, larger trades.</p></details>
-    <details class="glass"><summary>How do I uninstall?</summary><p>Delete <code>GoldBot.exe</code> and the <code>%LOCALAPPDATA%\GoldBot</code> folder. Nothing else is installed.</p></details>
-    <details class="glass"><summary>File fingerprint (SHA-256)</summary><p class="hash"><code>22E934143F957239151A196F6DE4DF27C55439DB9F15E3B26D62F356E424F91C</code><br>Check it in PowerShell with <code>Get-FileHash GoldBot.exe</code>.</p></details>
+    <details class="glass"><summary>How much does it cost?</summary><div class="ans"><p>A one-time payment: <b>$9.99</b> during the launch sale (until 31 December 2026, 23:59 UAE time), then $29.99. There's no subscription, and future updates are included. Gold Bot trades demo accounts only by default, and in our own tests the strategy lost money overall, so try it on a demo account first.</p></div></details>
+    <details class="glass"><summary>Windows says "Windows protected your PC". Is it safe?</summary><div class="ans"><p>The app isn't code-signed, so SmartScreen warns about any new download. Check the file fingerprint below matches, then choose More info, then Run anyway.</p></div></details>
+    <details class="glass"><summary>Can I use it with a small account?</summary><div class="ans"><p>Yes. Settings has ready-made setups for small accounts. Check the numbers in the preview before applying one, and try it on a demo account first.</p></div></details>
+    <details class="glass"><summary>Can I trade a live account?</summary><div class="ans"><p>Not by default: the bot refuses live accounts. You can unlock it yourself at your own risk; the steps and warnings are in the <a href="guide.html#live">user guide, section 8</a>.</p></div></details>
+    <details class="glass"><summary>Where is the app after I start it?</summary><div class="ans"><p>There's no window to keep open: Gold Bot runs quietly in the background with a gold <b>Au</b> icon by the clock (under the <b>^</b> arrow if Windows hides it). Double-click the icon to open the dashboard; right-click and choose <b>Quit Gold Bot</b> to shut it down.</p></div></details>
+    <details class="glass"><summary>Does closing the app close my trades?</summary><div class="ans"><p>No. Open trades stay in MetaTrader 5 with their stops and targets at the broker. Restarting never closes trades.</p></div></details>
+    <details class="glass"><summary>Can I undo a settings change?</summary><div class="ans"><p>Yes. Settings, then <b>History of changes</b>, lists every saved version with what changed, and <b>Go back to this</b> restores any of them, including how your settings were before your first change.</p></div></details>
+    <details class="glass"><summary>Will it upset my broker?</summary><div class="ans"><p>It's built to stay within common broker limits: it caps how many trades and orders can be open at once, and only moves broker stops when the change is meaningful, to keep server requests down. Some brokers still restrict very active accounts, so keep <i>Max trades per day</i> modest and prefer fewer, larger trades.</p></div></details>
+    <details class="glass"><summary>How do I uninstall?</summary><div class="ans"><p>Delete <code>GoldBot.exe</code> and the <code>%LOCALAPPDATA%\GoldBot</code> folder. Nothing else is installed.</p></div></details>
+    <details class="glass" id="verify"><summary>Check the file is genuine (SHA-256)</summary><div class="ans">
+      <p>The fingerprint of GoldBot.exe v2.2:</p>
+      <p class="hash"><code id="hashCode">22E934143F957239151A196F6DE4DF27C55439DB9F15E3B26D62F356E424F91C</code></p>
+      <p>In PowerShell run <code>Get-FileHash GoldBot.exe</code>, then paste what it prints below. Any format works.</p>
+      <div class="verify">
+        <input id="hashIn" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the hash or the whole Get-FileHash output" aria-label="Your file's hash">
+        <button class="chip" id="copyHash" type="button">Copy fingerprint</button>
+      </div>
+      <p class="result" id="hashOut" role="status"></p>
+    </div></details>
   </section>
 </div>
 
 <footer><div class="wrap in">
   <img src="sparkgrid.png" alt="sparkgrid-dev logo">
-  <div><b>Gold Bot</b> · built by <a href="https://github.com/sparkgrid-dev">sparkgrid-dev</a><br>
+  <div><b>Gold Bot</b>, built by <a href="https://github.com/sparkgrid-dev">sparkgrid-dev</a><br>
   An independent tool, not affiliated with MetaQuotes or any broker. MetaTrader is a trademark of its owner. Trading leveraged products carries a high risk of loss. Not financial advice.</div>
 </div></footer>
+
+<div class="bar glass" id="bar">
+  <div class="p"><b class="js-now">$9.99</b><small class="js-bar-note">Launch price</small></div>
+  <a class="btn dl js-buy" href="https://sparkgriddev.gumroad.com/l/goldbot" target="_blank" rel="noopener" tabindex="-1"><span class="au">Au</span>Get Gold Bot</a>
+</div>
+<button class="totop" id="toTop" type="button" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 
 <script>
 (() => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // faint binary drift
-  const cv = document.getElementById("bits"), cx = cv.getContext("2d"); let cols = [], fs = 16, last = 0;
-  const size = () => { cv.width = innerWidth; cv.height = innerHeight; cols = Array(Math.ceil(cv.width / fs)).fill(0).map(() => Math.random() * -60); };
-  size(); addEventListener("resize", size);
-  const rain = t => { if (t - last > 90) { last = t; cx.fillStyle = "rgba(4,6,12,.2)"; cx.fillRect(0, 0, cv.width, cv.height);
-      cx.font = fs + "px JetBrains Mono, Consolas, monospace";
-      cols.forEach((y, i) => { cx.fillStyle = Math.random() < .07 ? "#f2c14e" : "#22d3ee"; cx.fillText(Math.random() < .5 ? "0" : "1", i * fs, y * fs);
-        cols[i] = y * fs > cv.height && Math.random() > .975 ? 0 : y + 1; }); }
-    requestAnimationFrame(rain); };
-  if (!still) requestAnimationFrame(rain);
-  // isometric stage follows the mouse a little
+  const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  // ---- hero tilt with a spring: it overshoots a little and settles (follow-through) ----
   const iso = document.getElementById("scene"), stage = document.getElementById("stage");
-  if (!still && iso) addEventListener("mousemove", e => {
-    const r = stage.getBoundingClientRect(), x = (e.clientX - (r.left + r.width / 2)) / innerWidth, y = (e.clientY - (r.top + r.height / 2)) / innerHeight;
-    iso.style.transform = `rotateY(${-14 + x * 10}deg) rotateX(${6 - y * 6}deg)`;
+  if (!still && fine && iso) {
+    let tx = 0, ty = 0, x = 0, y = 0, vx = 0, vy = 0, run = false;
+    const step = () => {
+      vx = (vx + (tx - x) * .06) * .84; vy = (vy + (ty - y) * .06) * .84; x += vx; y += vy;
+      iso.style.transform = `rotateY(${-14 + x * 12}deg) rotateX(${6 - y * 8}deg)`;
+      if (Math.abs(tx - x) + Math.abs(ty - y) + Math.abs(vx) + Math.abs(vy) > .0005) requestAnimationFrame(step); else run = false;
+    };
+    addEventListener("pointermove", e => {
+      const r = stage.getBoundingClientRect();
+      tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / innerWidth * 1.4));
+      ty = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / innerHeight * 1.4));
+      if (!run) { run = true; requestAnimationFrame(step); }
+    }, {passive: true});
+  }
+
+  // ---- feature groups tilt toward the pointer, with a light that follows it ----
+  if (!still && fine) document.querySelectorAll(".group").forEach(g => {
+    g.addEventListener("pointermove", e => {
+      const r = g.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+      g.classList.add("tilting");
+      g.style.setProperty("--ry", ((px - .5) * 7).toFixed(2) + "deg");
+      g.style.setProperty("--rx", ((.5 - py) * 7).toFixed(2) + "deg");
+      g.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
+      g.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+    });
+    g.addEventListener("pointerleave", () => { g.classList.remove("tilting"); g.style.setProperty("--rx", "0deg"); g.style.setProperty("--ry", "0deg"); });
   });
-  // MT5-style gold chart (illustration): candlesticks, price axis on the right, bid line, plus the lightning line
+
+  // ---- MT5-style gold chart (illustration): candles, price axis, bid line, lightning line ----
   (function () {
     const svg = document.getElementById("mc"); if (!svg) return;
     const NS = "http://www.w3.org/2000/svg", L = 8, R = 540, T = 10, B = 206, N = 54;
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-    // candles: a gently rising gold price around 3,570
     const candles = []; let p = 3568.4;
     for (let i = 0; i < N; i++) {
       const o = p, c = o + .18 + gauss() * 1.35;
@@ -395,7 +573,6 @@ footer b{color:#cdd6e4}
     const y = v => B - (v - minP) / (maxP - minP) * (B - T);
     const step = (R - L) / N, cw = step * .62;
     const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
-    // grid + price axis (right side, real gold prices)
     const grid = document.getElementById("mtGrid"), axis = document.getElementById("mtAxis");
     const tick = 4, first = Math.ceil(minP / tick) * tick;
     for (let v = first; v <= maxP; v += tick) {
@@ -404,7 +581,6 @@ footer b{color:#cdd6e4}
     }
     for (let i = 6; i < N; i += 12) el("line", {x1: L + i * step, x2: L + i * step, y1: T, y2: B, class: "gl"}, grid);
     el("line", {x1: R, x2: R, y1: 0, y2: 220, class: "axline"}, axis);
-    // candles
     const g = document.getElementById("mcPaths"), nodes = [];
     candles.forEach((k, i) => {
       const x = L + i * step + step / 2, cls = k.c >= k.o ? "up" : "dn";
@@ -414,16 +590,13 @@ footer b{color:#cdd6e4}
       el("rect", {x: x - cw / 2, y: top, width: cw, height: h, class: cls}, grp);
       nodes.push(grp);
     });
-    // lightning line: jagged zigzag through each candle's high and low, ending on its close
     const pts = candles.map((k, i) => [L + i * step + step / 2, y(k.c)]);
-    // the line runs just above the candles (in the gaps), so the candles stay readable underneath
     const zig = [];
     candles.forEach((k, i) => {
       const x = L + i * step + step / 2, top = y(k.hi) - 5;
       zig.push([x - step * .5, Math.max(3, top - 2 - rnd() * 4)], [x, Math.max(6, top + 2 + rnd() * 2)]);
     });
     const md = zig.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + "," + q[1].toFixed(1)).join("");
-    // green fan: faint jagged price paths branching from the start, like the old simulation look
     const fan = document.getElementById("mtFan"), fanPaths = [];
     const drift = (candles[N - 1].c - candles[0].o) / N;
     for (let f = 0; f < 38; f++) {
@@ -434,13 +607,11 @@ footer b{color:#cdd6e4}
     }
     const ml = document.getElementById("mainline"), mg = document.getElementById("trendpath");
     ml.setAttribute("d", md); mg.setAttribute("d", md);
-    // bid line + price tag on the right axis, like MT5
     const bid = document.getElementById("mtBid"), last = candles[N - 1].c;
     el("line", {x1: L, x2: R, y1: y(last), y2: y(last), class: "bidline"}, bid);
     el("rect", {x: R + 1, y: y(last) - 7, width: 58, height: 14, rx: 2, class: "bidbox"}, bid);
     el("text", {x: R + 6, y: y(last) + 3.4, class: "bidtxt"}, bid).textContent = last.toFixed(2);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // live loop: candles appear left to right, the lightning line follows, then strikes at peaks
+    if (still) return;
     const mlen = ml.getTotalLength(), flens = fanPaths.map(p => p.getTotalLength());
     const bolts = el("g", {filter: "url(#zap)"}, svg);
     const peaks = zig.map((q, i) => ({x: q[0], y: q[1], i})).filter(q => q.i > 4 && q.i < zig.length - 1 && q.y < zig[q.i - 1][1] && q.y < zig[q.i + 1][1] && q.y < 150);
@@ -455,22 +626,97 @@ footer b{color:#cdd6e4}
       bolts.replaceChildren(pl, dot);
       [[0, 1], [70, .2], [140, 1], [320, 0]].forEach(([ms, o]) => setTimeout(() => { bolts.style.opacity = o; }, ms));
     };
-    let start = performance.now(), nextStrike = 1500;
+    // the chart starts drawing when the panel has swung in, so the load reads as one sequence
+    let start = performance.now() + 900, nextStrike = 1500;
     const CYCLE = 10000, DRAW = 3000;
     const frame = now => {
-      const tm = (now - start) % CYCLE, k = Math.min(1, tm / DRAW), shown = Math.ceil(k * N);
+      const el = now - start; if (el < 0) { nodes.forEach(n => n.style.opacity = 0); bid.style.opacity = 0; [ml, mg].forEach(e => { e.style.strokeDasharray = mlen; e.style.strokeDashoffset = mlen; }); fanPaths.forEach((e, i) => { e.style.strokeDasharray = flens[i]; e.style.strokeDashoffset = flens[i]; }); return; }
+      const tm = el % CYCLE, k = Math.min(1, tm / DRAW), kk = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, shown = Math.ceil(kk * N);
       nodes.forEach((n, i) => { n.style.opacity = i < shown ? 1 : 0; });
       bid.style.opacity = k >= 1 ? 1 : 0;
-      [ml, mg].forEach(e => { e.style.strokeDasharray = mlen; e.style.strokeDashoffset = mlen * (1 - k); });
-      fanPaths.forEach((e, i) => { e.style.strokeDasharray = flens[i]; e.style.strokeDashoffset = flens[i] * (1 - k); });
-      if (tm > DRAW && now - start > nextStrike) { strike(); nextStrike = now - start + 900 + Math.random() * 1400; }
+      [ml, mg].forEach(e => { e.style.strokeDasharray = mlen; e.style.strokeDashoffset = mlen * (1 - kk); });
+      fanPaths.forEach((e, i) => { e.style.strokeDasharray = flens[i]; e.style.strokeDashoffset = flens[i] * (1 - kk); });
+      if (tm > DRAW && el > nextStrike) { strike(); nextStrike = el + 900 + Math.random() * 1400; }
     };
     setInterval(() => frame(performance.now()), 33);
   })();
-  // reveal on scroll
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), {threshold: .12});
-  document.querySelectorAll(".rv").forEach(el => io.observe(el));
-  setTimeout(() => document.querySelectorAll(".rv").forEach(el => el.classList.add("in")), 2500);   // never leave content hidden
+
+  // ---- the buy action follows you: nav button on desktop, bottom bar on phones ----
+  const offer = document.getElementById("offer"), navBuy = document.getElementById("navBuy"), bar = document.getElementById("bar"), foot = document.querySelector("footer");
+  let offerGone = false, footSeen = false;
+  const sync = () => {
+    const on = offerGone && !footSeen;
+    navBuy.classList.toggle("on", offerGone); navBuy.tabIndex = offerGone ? 0 : -1;
+    bar.classList.toggle("on", on); bar.querySelector("a").tabIndex = on ? 0 : -1;
+    document.body.classList.toggle("bar-on", on);
+  };
+  new IntersectionObserver(([e]) => { offerGone = !e.isIntersecting && e.boundingClientRect.top < 0; sync(); }).observe(offer);
+  new IntersectionObserver(([e]) => { footSeen = e.isIntersecting; sync(); }).observe(foot);
+
+  // ---- purchase click: coins burst in arcs, and the button confirms at once (Doherty) ----
+  document.querySelectorAll(".js-buy").forEach(b => b.addEventListener("click", e => {
+    if (b.getAttribute("href") === "#buy") { e.preventDefault(); document.getElementById("offerSoon").hidden = false; return; }
+    b.classList.remove("done"); void b.offsetWidth; b.classList.add("done");
+    if (b.id === "buyBtn") {
+      const lab = document.getElementById("buyLabel"), was = lab.textContent;
+      lab.textContent = "Checkout opened in a new tab";
+      setTimeout(() => { lab.textContent = was; }, 2600);
+    }
+    if (still) return;
+    const r = b.getBoundingClientRect(), ox = e.clientX || r.left + r.width / 2, oy = e.clientY || r.top + r.height / 2;
+    for (let i = 0; i < 14; i++) {
+      const c = document.createElement("i"); c.className = "burst"; c.style.left = ox + "px"; c.style.top = oy + "px"; document.body.appendChild(c);
+      const ang = -Math.PI / 2 + (Math.random() - .5) * 2.2, sp = 160 + Math.random() * 170, vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp, gr = 900;
+      const frames = []; for (let f = 0; f <= 8; f++) { const t = f / 8 * .75; frames.push({transform: `translate(${vx * t}px,${vy * t + gr * t * t / 2}px) scale(${1 - f / 11})`, opacity: f < 6 ? 1 : 1 - (f - 5) / 3}); }
+      c.animate(frames, {duration: 750, easing: "linear"}).onfinish = () => c.remove();
+    }
+  }));
+
+  // ---- FAQ: smooth open and close, quick enough to feel instant ----
+  document.querySelectorAll("details").forEach(d => {
+    const s = d.querySelector("summary"), a = d.querySelector(".ans");
+    s.insertAdjacentHTML("beforeend", '<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>');
+    if (still) return;
+    s.addEventListener("click", e => {
+      e.preventDefault();
+      if (d.dataset.busy) return; d.dataset.busy = 1;
+      if (!d.open) {
+        d.open = true; const h = a.offsetHeight;
+        a.animate([{height: 0, opacity: 0}, {height: h + "px", opacity: 1}], {duration: 260, easing: "cubic-bezier(.16,1,.3,1)"}).onfinish = () => delete d.dataset.busy;
+      } else {
+        const h = a.offsetHeight;
+        a.animate([{height: h + "px", opacity: 1}, {height: 0, opacity: 0}], {duration: 180, easing: "cubic-bezier(.65,0,.35,1)"}).onfinish = () => { d.open = false; delete d.dataset.busy; };
+      }
+    });
+  });
+
+  // ---- fingerprint check: accepts any format (Postel's law) and answers as you type ----
+  const HASH = document.getElementById("hashCode").textContent.trim().toUpperCase();
+  const inp = document.getElementById("hashIn"), out = document.getElementById("hashOut");
+  inp.addEventListener("input", () => {
+    const raw = inp.value.toUpperCase(), flat = raw.replace(/[^0-9A-F]/g, "");
+    const m = flat.includes(HASH) ? [HASH] : (raw.match(/(?<![0-9A-F])[0-9A-F]{64}(?![0-9A-F])/) || flat.match(/[0-9A-F]{64}/));
+    out.className = "result"; void out.offsetWidth;
+    if (!inp.value.trim()) { out.textContent = ""; return; }
+    if (!m) { out.textContent = "Keep going: a SHA-256 fingerprint is 64 letters and numbers."; return; }
+    const ok = m[0] === HASH;
+    out.textContent = ok ? "It matches. This is the genuine GoldBot.exe v2.2." : "It doesn't match. Download GoldBot.exe again from Gumroad before running it.";
+    out.className = "result pop " + (ok ? "ok" : "no");
+  });
+  const copy = document.getElementById("copyHash");
+  copy.addEventListener("click", () => {
+    const done = () => { copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy fingerprint", 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(HASH).then(done, done); else done();
+  });
+
+  // ---- back to top ----
+  const tt = document.getElementById("toTop");
+  const check = () => tt.classList.toggle("show", scrollY > 600);
+  addEventListener("scroll", check, {passive: true}); check();
+  tt.addEventListener("click", () => {
+    scrollTo({top: 0, behavior: still ? "auto" : "smooth"});
+    if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
+  });
 })();
 </script>
 <script>
@@ -480,13 +726,15 @@ footer b{color:#cdd6e4}
   var ends = new Date(box.getAttribute("data-ends")).getTime();
   var pad = function (n) { return (n < 10 ? "0" : "") + n; };
   var set = function (id, v) { document.getElementById(id).textContent = v; };
+  var all = function (sel, v) { document.querySelectorAll(sel).forEach(function (e) { e.textContent = v; }); };
   function tick() {
     var left = ends - Date.now();
     if (left <= 0) {
       box.classList.add("ended");
-      set("offerTag", "PRICE"); set("offerEnds", "");
-      set("priceNow", "$29.99"); set("offerNote", "One-time payment · updates included · demo-only by default · not financial advice");
-      set("buyBtn", "⚡ Unlock Gold Bot · $29.99");
+      set("offerTag", "Price"); set("offerEnds", "");
+      set("priceNow", "$29.99"); set("offerNote", "One-time payment with free updates. Trades demo accounts by default. Not financial advice.");
+      set("buyLabel", "Get Gold Bot for $29.99");
+      all(".js-price", "Get it for $29.99"); all(".js-now", "$29.99"); all(".js-bar-note", "One-time payment");
       clearInterval(timer); return;
     }
     var s = Math.floor(left / 1000);
@@ -494,39 +742,6 @@ footer b{color:#cdd6e4}
     set("cdM", pad(Math.floor(s % 3600 / 60))); set("cdS", pad(s % 60));
   }
   var timer = setInterval(tick, 1000); tick();
-  var buy = document.getElementById("buyBtn");
-  buy.addEventListener("click", function (e) {            // no store link yet: say so instead of a dead click
-    if (buy.getAttribute("href") === "#buy") { e.preventDefault(); document.getElementById("offerSoon").hidden = false; }
-  });
-})();
-</script>
-<!-- back to top -->
-<style>
-.totop{position:fixed;right:20px;bottom:20px;z-index:60;width:48px;height:48px;border-radius:14px;border:1px solid rgba(242,193,78,.45);
-  background:rgba(12,16,26,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#f2c14e;font:700 20px/1 system-ui,sans-serif;
-  display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 26px rgba(0,0,0,.45),0 0 18px rgba(242,193,78,.18);
-  opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s,transform .25s,background .2s}
-.totop.show{opacity:1;transform:none;pointer-events:auto}
-.totop:hover{background:rgba(242,193,78,.16)}
-.totop:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
-@supports not selector(::-webkit-scrollbar){html{scrollbar-color:#22d3ee rgba(255,255,255,.04)}}
-::-webkit-scrollbar{width:14px;height:14px}
-::-webkit-scrollbar-track{background:linear-gradient(90deg,rgba(255,255,255,.02),rgba(34,211,238,.05),rgba(255,255,255,.02));border-left:1px solid rgba(34,211,238,.10)}
-::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#22d3ee 0%,#5eead4 45%,#f2c14e 100%);border-radius:10px;border:3px solid transparent;background-clip:padding-box;min-height:56px;box-shadow:inset 0 0 6px rgba(255,255,255,.35)}
-::-webkit-scrollbar-thumb:hover{border-width:2px;filter:brightness(1.15)}
-@media (max-width:600px){.totop{right:14px;bottom:14px;width:44px;height:44px}}
-</style>
-<button class="totop" id="toTop" type="button" aria-label="Back to top" title="Back to top">&#8593;</button>
-<script>
-(function () {
-  var b = document.getElementById("toTop");
-  var check = function () { b.classList.toggle("show", window.scrollY > 500); };
-  window.addEventListener("scroll", check, {passive: true}); check(); setInterval(check, 400);
-  b.addEventListener("click", function () {
-    window.scrollTo({top: 0, behavior: "smooth"});
-    setTimeout(function () { if (window.scrollY > 0) { window.scrollTo({top: 0, behavior: "instant"}); } }, 900);
-    if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
-  });
 })();
 </script>
 </body>
