@@ -224,9 +224,10 @@ details .ans>:first-child{margin-top:14px}
 .totop{width:52px;height:52px}
 
 /* buy button follows you once the price box scrolls away (frequency of use) */
-.navbuy{margin-left:14px;padding:10px 18px;font-size:14.5px;min-height:46px;opacity:0;scale:.85;translate:0 -8px;pointer-events:none;
-  transition:opacity .16s,scale .3s var(--snap),translate .3s var(--snap),box-shadow .25s}
-.navbuy.on{opacity:1;scale:1;translate:0 0;pointer-events:auto}
+/* takes no space until it appears, so the menu and QR line up with the dashboard's right edge */
+.navbuy{margin-left:-14px;padding:10px 0;max-width:0;overflow:hidden;font-size:14.5px;min-height:46px;opacity:0;scale:.85;translate:0 -8px;pointer-events:none;
+  transition:opacity .16s,scale .3s var(--snap),translate .3s var(--snap),box-shadow .25s,max-width .35s var(--out),padding .35s var(--out),margin .35s var(--out)}
+.navbuy.on{opacity:1;scale:1;translate:0 0;pointer-events:auto;max-width:240px;padding:10px 18px;margin-left:0}
 .navbuy.on:hover{animation:none;translate:0 -2px}
 .bar{position:fixed;left:10px;right:10px;bottom:10px;z-index:40;display:none;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:20px;
   translate:0 130%;transition:translate .45s var(--snap)}
