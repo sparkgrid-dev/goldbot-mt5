@@ -108,7 +108,7 @@ footer b{color:#cdd6e4}
 </aside>
 
 <main>
-<div class="hero glass"><div class="eyebrow">Gold Bot · Documentation</div><h1>User Guide</h1><p class="lead">Everything you need to install Gold Bot, understand every setting, and run it safely. For version 2.1.</p></div>
+<div class="hero glass"><div class="eyebrow">Gold Bot · Documentation</div><h1>User Guide</h1><p class="lead">Everything you need to install Gold Bot, understand every setting, and run it safely. For version 2.2.</p></div>
 
 <div class="box warn"><b class="t">Read this first</b>Gold Bot is experimental. In our own 90-day tests on real gold ticks the strategy <b>lost money overall</b>. Use a <b>demo account</b>. Nothing here is financial advice.</div>
 
@@ -125,11 +125,11 @@ footer b{color:#cdd6e4}
   <li><b>Get</b> <code>GoldBot.exe</code> from the <a href="https://sparkgriddev.gumroad.com/l/goldbot">Gold Bot page on Gumroad</a> (one-time payment; the download link is in your Gumroad receipt and library) and save it anywhere, for example your Desktop.</li>
   <li><b>Open MT5</b>, log in to your demo account and click <b>Algo Trading</b> in the toolbar so it turns green.</li>
   <li><b>Double-click</b> <code>GoldBot.exe</code>. If Windows shows <i>"Windows protected your PC"</i>, click <b>More info → Run anyway</b>. The app isn't code-signed; you can compare its fingerprint with the one on the home page first.</li>
-  <li>A black window opens (keep it open: closing it stops the bot) and your browser opens the dashboard at <code>http://127.0.0.1:8790</code>.</li>
+  <li>The dashboard opens in its own window at <code>http://127.0.0.1:8790</code>. There's no black window: the bot runs quietly in the background with a gold <b>Au</b> icon by the clock (click the <b>^</b> arrow if Windows hides it, and drag it onto the taskbar to keep it visible). Double-click the icon to reopen the dashboard; right-click it for <b>Open dashboard</b> and <b>Quit Gold Bot</b>. Closing the dashboard window does <b>not</b> stop the bot.</li>
   <li><b>Check the settings</b> (section 5), then press <b>Start trading</b>. Trading is <b>always off</b> when the app starts.</li>
 </ol>
 <div class="box tip"><b class="t">Sized to your account automatically</b>On the very first start, the bot reads your account balance and leverage and applies the matching <b>account-size preset</b> (section 5). The Activity log shows what it chose, for example <i>"Settings sized for a $100 account (first start): 1 x 0.01 lots, target $0.50, stop $20 per batch, daily loss limit $20, recovery off, counter off."</i> It's only a starting point: change anything you like.</div>
-<div class="box tip"><b class="t">Tip</b>Only one copy of the bot can run at a time. If you double-click it again, the second window just says it's already running.</div>
+<div class="box tip"><b class="t">Tip</b>Only one copy of the bot can run at a time. If you double-click <code>GoldBot.exe</code> again while it's running, it simply opens the dashboard.</div>
 
 <h2 id="tour">3. Dashboard tour</h2>
 <table>
@@ -299,7 +299,7 @@ At 0.01 lots, a $10 move in gold is about <b>$10 per trade</b>. Gold often moves
   </ul>
   <p>Only consider live trading after weeks of stable demo results, with money you can afford to lose completely. If you still choose to, this is how to unlock it:</p>
   <ol>
-    <li>Close the bot (close its black window).</li>
+    <li>Close the bot: right-click the gold <b>Au</b> icon by the clock → <b>Quit Gold Bot</b>.</li>
     <li>Press <kbd>Win</kbd> + <kbd>R</kbd>, type <code>%LOCALAPPDATA%\GoldBot</code> and press Enter.</li>
     <li>Open <code>config.json</code> with Notepad.</li>
     <li>Change <code>"allow_live": false</code> to <code>"allow_live": true</code> and save.</li>
@@ -315,7 +315,7 @@ At 0.01 lots, a $10 move in gold is about <b>$10 per trade</b>. Gold often moves
   <tr><td>"This is a LIVE account"</td><td>The bot is demo-only by default. Log in to a demo account in MT5 (or read section 8).</td></tr>
   <tr><td>"Your broker doesn't allow automated trading"</td><td>The account has trading disabled or no longer exists. Check MT5's <b>Journal</b> tab; open a new demo if needed.</td></tr>
   <tr><td>Broker warns about "hyperactivity" or too many positions</td><td>Lower <b>Max trades per day</b>, use fewer trades per batch with a bigger lot (for example 1 × 0.10 instead of 5 × 0.02), fewer recovery batches, and turn <b>Pauses</b> on. The bot already stops at 200 open trades.</td></tr>
-  <tr><td>Bot offline / page won't load</td><td>The black bot window was closed. Start <code>GoldBot.exe</code> again.</td></tr>
+  <tr><td>Bot offline / page won't load</td><td>The bot was quit (the gold <b>Au</b> icon by the clock is gone). Start <code>GoldBot.exe</code> again. If it won't start, a message box says why; details are in <code>%LOCALAPPDATA%\GoldBot\goldbot_console.log</code>.</td></tr>
   <tr><td>"Already running"</td><td>Another copy is open. Use that one, or close it first.</td></tr>
   <tr><td>No trades for a long time</td><td>Normal when candles don't pass the filters, the spread is too wide, a pause is active, or the daily limit was reached. The robot banner says which.</td></tr>
   <tr><td>"Spread … wider than the limit"</td><td>Wait, or raise Max spread in Advanced (wider spread = higher cost per trade).</td></tr>
